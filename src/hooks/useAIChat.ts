@@ -24,6 +24,8 @@ function toChatMessage(message: AiMessage): ChatMessage {
     products: message.extra?.products || [],
     sources: message.extra?.sources || [],
     mode: message.extra?.mode,
+    route: message.extra?.route || undefined,
+    toolName: message.extra?.tool_name || undefined,
   };
 }
 
@@ -119,7 +121,13 @@ export function useAIChat(isOpen: boolean) {
           sender_type: data.reply.sender_type,
           sender_id: null,
           content: data.reply.content,
-          extra: { mode: data.reply.mode, products: data.reply.products, sources: data.reply.sources },
+          extra: {
+            mode: data.reply.mode,
+            route: data.reply.route,
+            tool_name: data.reply.tool_name,
+            products: data.reply.products,
+            sources: data.reply.sources,
+          },
           created_at: data.reply.created_at,
         });
       }

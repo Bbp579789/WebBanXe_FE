@@ -28,12 +28,15 @@ export interface AiSource {
   knowledge_id?: number | null;
   sql?: string;
   score?: number | null;
+  // Đoạn văn trợ lý đã dùng để trả lời (chỉ có ở nguồn tài liệu)
+  excerpt?: string | null;
 }
 
 // Phần thêm của tin bot: thẻ xe, nguồn, kiểu trả lời
 export interface AiMessageExtra {
   mode?: AiReplyMode;
-  route?: string;
+  route?: string | null;
+  tool_name?: string | null;
   products?: AiProductCard[];
   sources?: AiSource[];
 }
@@ -69,6 +72,8 @@ export interface AiReply {
   mode: AiReplyMode;
   products: AiProductCard[];
   sources: AiSource[];
+  route?: string | null;
+  tool_name?: string | null;
   created_at: string;
 }
 
@@ -140,6 +145,19 @@ export interface AiKnowledgeDocument {
   uploaded_by: number | null;
   created_at: string;
   updated_at: string | null;
+}
+
+// Một đoạn của tài liệu đã nằm trong kho vector
+export interface AiKnowledgeChunk {
+  index: number;
+  id: number;
+  page: string | null;
+  text: string;
+}
+
+export interface AiKnowledgeChunksResponse {
+  document: AiKnowledgeDocument;
+  chunks: AiKnowledgeChunk[];
 }
 
 export interface AiSystemStatus {

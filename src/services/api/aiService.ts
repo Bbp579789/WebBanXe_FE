@@ -6,6 +6,7 @@ import type {
   AiConversationDetail,
   AiHistoryResponse,
   AiKnowledgeDocument,
+  AiKnowledgeChunksResponse,
   AiStaffReply,
   AiSystemStatus,
   AiTelegramRelay,
@@ -189,6 +190,14 @@ export const aiKnowledgeService = {
 
   async getDocument(id: number): Promise<AiKnowledgeDocument> {
     const response = await aiClient.get<AiKnowledgeDocument>('/ai/knowledge/' + id, { headers: adminHeaders() });
+    return response.data;
+  },
+
+  // Các đoạn của tài liệu đã nạp vào kho vector, để admin xem nội dung trợ lý đang dùng
+  async getChunks(id: number): Promise<AiKnowledgeChunksResponse> {
+    const response = await aiClient.get<AiKnowledgeChunksResponse>('/ai/knowledge/' + id + '/chunks', {
+      headers: adminHeaders(),
+    });
     return response.data;
   },
 
