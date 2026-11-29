@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, Upload, Trash2, RefreshCw, AlertTriangle, CheckCircle2, Loader2, Car } from 'lucide-react';
+import { BookOpen, Upload, Trash2, RefreshCw, AlertTriangle, CheckCircle2, Loader2, Car, Eye, X, Search } from 'lucide-react';
 import { aiKnowledgeService, getAiErrorMessage } from '../../services/api/aiService';
-import type { AiKnowledgeDocument, AiSystemStatus } from '../../types/ai.types';
+import type { AiKnowledgeChunksResponse, AiKnowledgeDocument, AiSystemStatus } from '../../types/ai.types';
 
 // Kho tài liệu của trợ lý AI: admin tải tài liệu chính sách lên, bot trả lời theo tài liệu và trích nguồn
 const docTypes = [
@@ -22,6 +22,88 @@ const statusColors: Record<string, string> = {
   failed: 'bg-rose-100 text-rose-800',
 };
 
+// Hộp xem các đoạn của một tài liệu đã nằm trong kho vector, có ô tìm từ khóa để đối chiếu câu trả lời của AI
+const ChunksDialog: React.FC<{ data: AiKnowledgeChunksResponse; onClose: () => void }> = ({ data, onClose }) => {
+  const [keyword, setKeyword] = useState('');
+  const word = keyword.trim().toLowerCase();
+
+  let chunks = data.chunks;
+  if (word) {
+    chunks = data.chunks.filter((chunk) => chunk.text.toLowerCase().includes(word));
+  }
+
+  // Tô vàng từ khóa trong đoạn văn
+  const highlight = (text: string) => {
+    if (!word) return text;
+    const parts: React.ReactNode[] = [];
+    const lower = text.toLowerCase();
+    let start = 0;
+    let found = lower.indexOf(word, start);
+    while (found !== -1) {
+      parts.push(text.slice(start, found));
+      parts.push(
+        <mark key={found} className="bg-amber-200 rounded px-0.5">
+          {text.slice(found, found + word.length)}
+        </mark>,
+      );
+      start = found + word.length;
+      found = lower.indexOf(word, start);
+    }
+    parts.push(text.slice(start));
+    return parts;
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6" onClick={onClose}>
+      <div
+        className="flex max-h-[85vh] w-full max-w-3xl flex-col rounded-2xl bg-white shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4 border-b border-zinc-200 p-5">
+          <div>
+            <h2 className="text-base font-bold">{data.document.file_name}</h2>
+            <p className="mt-1 text-xs text-zinc-500">
+              {data.chunks.length} đoạn đã nạp vào kho vector. Đây đúng là nội dung trợ lý AI dùng để trả lời và trích nguồn.
+            </p>
+          </div>
+          <button onClick={onClose} className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-100" title="Đóng">
+            <X className="size-4" />
+          </button>
+        </div>
+
+        <div className="border-b border-zinc-100 px-5 py-3">
+          <div className="flex items-center gap-2 rounded-lg border border-zinc-300 px-3 py-2">
+            <Search className="size-4 text-zinc-400" />
+            <input
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              placeholder="Tìm từ khóa trong tài liệu, ví dụ: hoàn cọc"
+              className="w-full text-sm outline-none"
+            />
+          </div>
+          {word && <p className="mt-1.5 text-xs text-zinc-500">{chunks.length} đoạn chứa "{keyword.trim()}"</p>}
+        </div>
+
+        <div className="flex-1 space-y-3 overflow-y-auto p-5">
+          {chunks.length === 0 ? (
+            <p className="py-8 text-center text-sm text-zinc-400">Không có đoạn nào phù hợp</p>
+          ) : (
+            chunks.map((chunk) => (
+              <div key={chunk.id} className="rounded-xl border border-zinc-200 p-4">
+                <p className="mb-2 text-xs font-semibold text-[#b8955a]">
+                  Đoạn {chunk.index}
+                  {chunk.page ? ' · trang ' + chunk.page : ''}
+                </p>
+                <p className="whitespace-pre-line text-sm leading-relaxed text-zinc-700">{highlight(chunk.text)}</p>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const AdminKnowledgePage: React.FC = () => {
   const [documents, setDocuments] = useState<AiKnowledgeDocument[]>([]);
   const [systemStatus, setSystemStatus] = useState<AiSystemStatus | null>(null);
@@ -31,6 +113,8 @@ export const AdminKnowledgePage: React.FC = () => {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [chunksData, setChunksData] = useState<AiKnowledgeChunksResponse | null>(null);
+  const [loadingChunksId, setLoadingChunksId] = useState<number | null>(null);
 
   const loadDocuments = useCallback(async () => {
     try {
@@ -88,6 +172,19 @@ export const AdminKnowledgePage: React.FC = () => {
       await loadDocuments();
     } catch (err) {
       setError(getAiErrorMessage(err));
+    }
+  };
+
+  const handleViewChunks = async (document: AiKnowledgeDocument) => {
+    setError('');
+    setLoadingChunksId(document.id);
+    try {
+      const data = await aiKnowledgeService.getChunks(document.id);
+      setChunksData(data);
+    } catch (err) {
+      setError(getAiErrorMessage(err));
+    } finally {
+      setLoadingChunksId(null);
     }
   };
 
@@ -210,7 +307,15 @@ export const AdminKnowledgePage: React.FC = () => {
                   </td>
                   <td className="px-5 py-3">{item.chunk_count ?? '-'}</td>
                   <td className="px-5 py-3 text-zinc-500">{new Date(item.created_at).toLocaleString('vi-VN')}</td>
-                  <td className="px-5 py-3 text-right">
+                  <td className="px-5 py-3 text-right whitespace-nowrap">
+                    <button
+                      onClick={() => handleViewChunks(item)}
+                      disabled={item.status !== 'ready' || loadingChunksId === item.id}
+                      title="Xem nội dung đã nạp"
+                      className="p-2 rounded-lg text-zinc-500 hover:text-[#b8955a] hover:bg-amber-50 disabled:opacity-30"
+                    >
+                      {loadingChunksId === item.id ? <Loader2 className="size-4 animate-spin" /> : <Eye className="size-4" />}
+                    </button>
                     <button
                       onClick={() => handleDelete(item)}
                       disabled={item.status === 'processing'}
@@ -226,6 +331,8 @@ export const AdminKnowledgePage: React.FC = () => {
           </tbody>
         </table>
       </div>
+
+      {chunksData && <ChunksDialog data={chunksData} onClose={() => setChunksData(null)} />}
     </div>
   );
 };

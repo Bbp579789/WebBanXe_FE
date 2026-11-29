@@ -18,6 +18,9 @@ export interface ChatMessage {
   products?: AiProductCard[];
   sources?: AiSource[];
   mode?: string;
+  // Nhánh xử lý và công cụ trợ lý đã dùng, hiện thành nhãn nhỏ dưới câu trả lời
+  route?: string;
+  toolName?: string;
 }
 
 // ==========================================
